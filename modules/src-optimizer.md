@@ -513,6 +513,9 @@ NO HISTOGRAM | DROP HISTOGRAM | <n> BUCKETS). **WITH 절을 생략하면 문법 
 ### 환류 2026-11-20 — 대기소(staging)에서 옮긴 사실
 - **[src-optimizer §2] `qo_null_eval_expr ()`(query_rewrite_term.c, PR#8609 신설) 의 default 갈래는 첫 피연산자만 본다** (.50, PR#8609 `8729be550`, 2026-11-18): fail-open, develop `qo_check_nullable_op ()` 와 같은 성질. 실행기가 모든 피연산자를 NULL 검사하는 연산: `fetch_op_datediff`·`timediff`·`strcmp`·`atan2`·`position`·`findinset`·`locate`(셋째 포함), `db_power_dbval ()` — LEAST/GREATEST 는 `db_least_or_greatest_by ()` 의 비교 결과 경로라 미확인. 단위 suite dev4 `unit/optimizer/query_rewrite_term.null_eval/`. — 정소희(.51 환류) 2026-11-20
 
+### 환류 2026-12-02 — 대기소(staging)에서 옮긴 사실
+- **[src-optimizer §2] 같은 열의 범위 술어는 OR 안에서 하나의 RANGE 로 합쳐지며 갈래 순서가 바뀐다** (.51, develop `6c43128bd` 동적, 2026-11-27): `o.c > 5 OR <X> OR o.c > 0` 은 `o.c range (…)` 하나와 `<X>` 로 바뀌어 `<X>` 가 마지막 갈래가 된다. OR 갈래 위치에 걸린 결함을 TC 로 지킬 때는 범위로 합쳐지지 않는 식(`o.c + 0 > 5`)으로 둔다 — CBRD-28455 Case 5 의 첫 꼴이 develop 에서도 맞아 경로를 못 지났다. — 정소희(.51) 2026-11-27 — 정소희(.51) 2026-11-27, 환류 2026-12-02
+
 ## 3. 예비 이슈 사항
 
 > 미수정 버그·의심·문서 정정 후보·구조적 한계. 해소되면 삭제가 아니라 "해소됨(커밋/PR)"로 갱신.

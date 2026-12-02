@@ -19,12 +19,12 @@
 <li><a href="measurement.html">측정 방법론</a></li>
 <li class="grp">모듈</li>
 <li><a href="src-base.html"><span>src/base</span><span class="bd"><span class="cnt">12</span><span class="iss">⚠4</span></span></a></li>
-<li><a href="src-storage.html"><span>src/storage</span><span class="bd"><span class="cnt">44</span><span class="iss">⚠46</span></span></a></li>
-<li><a href="src-transaction.html"><span>src/transaction</span><span class="bd"><span class="cnt">22</span><span class="iss">⚠10</span></span></a></li>
-<li><a href="src-query.html"><span>src/query</span><span class="bd"><span class="cnt">43</span><span class="iss">⚠63</span></span></a></li>
+<li><a href="src-storage.html"><span>src/storage</span><span class="bd"><span class="cnt">45</span><span class="iss">⚠47</span></span></a></li>
+<li><a href="src-transaction.html"><span>src/transaction</span><span class="bd"><span class="cnt">23</span><span class="iss">⚠11</span></span></a></li>
+<li><a href="src-query.html"><span>src/query</span><span class="bd"><span class="cnt">44</span><span class="iss">⚠69</span></span></a></li>
 <li><a href="src-xasl.html"><span>src/xasl</span><span class="bd"><span class="cnt">3</span><span class="iss">⚠4</span></span></a></li>
-<li><a href="src-optimizer.html" class="cur"><span>src/optimizer</span><span class="bd"><span class="cnt">36</span><span class="iss">⚠50</span></span></a></li>
-<li><a href="src-parser.html"><span>src/parser</span><span class="bd"><span class="cnt">16</span><span class="iss">⚠23</span></span></a></li>
+<li><a href="src-optimizer.html" class="cur"><span>src/optimizer</span><span class="bd"><span class="cnt">37</span><span class="iss">⚠50</span></span></a></li>
+<li><a href="src-parser.html"><span>src/parser</span><span class="bd"><span class="cnt">17</span><span class="iss">⚠26</span></span></a></li>
 <li><a href="src-compat.html"><span>src/compat</span><span class="bd"><span class="cnt">13</span><span class="iss">⚠7</span></span></a></li>
 <li><a href="src-object.html"><span>src/object</span><span class="bd"><span class="cnt">15</span><span class="iss">⚠11</span></span></a></li>
 <li><a href="src-executables.html"><span>src/executables</span><span class="bd"><span class="cnt">6</span><span class="iss">⚠3</span></span></a></li>
@@ -514,6 +514,10 @@
 <h4>환류 2026-11-20 — 대기소(staging)에서 옮긴 사실</h4>
 <ul>
 <li><strong>[src-optimizer §2] <code>qo_null_eval_expr ()</code>(query_rewrite_term.c, PR#8609 신설) 의 default 갈래는 첫 피연산자만 본다</strong> (.50, PR#8609 <code>8729be550</code>, 2026-11-18): fail-open, develop <code>qo_check_nullable_op ()</code> 와 같은 성질. 실행기가 모든 피연산자를 NULL 검사하는 연산: <code>fetch_op_datediff</code>·<code>timediff</code>·<code>strcmp</code>·<code>atan2</code>·<code>position</code>·<code>findinset</code>·<code>locate</code>(셋째 포함), <code>db_power_dbval ()</code> — LEAST/GREATEST 는 <code>db_least_or_greatest_by ()</code> 의 비교 결과 경로라 미확인. 단위 suite dev4 <code>unit/optimizer/query_rewrite_term.null_eval/</code>. — 정소희(.51 환류) 2026-11-20</li>
+</ul>
+<h4>환류 2026-12-02 — 대기소(staging)에서 옮긴 사실</h4>
+<ul>
+<li><strong>[src-optimizer §2] 같은 열의 범위 술어는 OR 안에서 하나의 RANGE 로 합쳐지며 갈래 순서가 바뀐다</strong> (.51, develop <code>6c43128bd</code> 동적, 2026-11-27): <code>o.c &gt; 5 OR &lt;X&gt; OR o.c &gt; 0</code> 은 <code>o.c range (…)</code> 하나와 <code>&lt;X&gt;</code> 로 바뀌어 <code>&lt;X&gt;</code> 가 마지막 갈래가 된다. OR 갈래 위치에 걸린 결함을 TC 로 지킬 때는 범위로 합쳐지지 않는 식(<code>o.c + 0 &gt; 5</code>)으로 둔다 — CBRD-28455 Case 5 의 첫 꼴이 develop 에서도 맞아 경로를 못 지났다. — 정소희(.51) 2026-11-27 — 정소희(.51) 2026-11-27, 환류 2026-12-02</li>
 </ul>
 <h3>3. 예비 이슈 사항</h3>
 <blockquote>미수정 버그·의심·문서 정정 후보·구조적 한계. 해소되면 삭제가 아니라 "해소됨(커밋/PR)"로 갱신.</blockquote>

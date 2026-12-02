@@ -621,6 +621,9 @@ CBRD-27355 의 CI abort 는 ①이 유력했고(선행 케이스 에러 폭풍 �
 - **[src-storage §2] B-tree 래치 순서는 구조(부모→자식, 왼쪽→오른쪽)로 정하고 역방향 이동은 조건부 래치로 한다** (.50, develop `3f4816831`, 2026-11-26, SQLancer 크래시 분류): 내림차순 스캔의 이전 리프는 `PGBUF_CONDITIONAL_LATCH` 뒤 실패하면 ER_DESC_ISCAN_ABORTED(btree.c:21575·31111). 리프 분할은 P·Q·R 를 W 로 쥔 채 오른쪽 이웃을 무조건 W(`btree_get_next_page`, btree.c:18874), 병합(12889)·vacuum 병합(37105)도 오른쪽으로 무조건. `pgbuf_ordered_fix` 는 btree.c 에서 0회(heap·scan_manager 의 heap 경로 전용). SERVER. — 정소희(.50 작성, .51 환류) 2026-11-27
 - **[src-storage §2] 래치 대기 시간은 숨은 서버 파라미터 `page_latch_timeout_in_msecs`(기본 300000)이고, 타임아웃이면 ER_PAGE_LATCH_TIMEDOUT 를 세우며 debug 는 `assert (0)` 로 멈춘다** (.50, develop `3f4816831`, 2026-11-26): page_buffer.c:108·1722(기본값), :8074(assert, 주석 "FIXME temporarily added"). SERVER. — 정소희(.50 작성, .51 환류) 2026-11-27
 
+### 환류 2026-12-02 — 대기소(staging)에서 옮긴 사실
+- **[src-storage §2] 병합 첫 시도는 부모를 READ 로 쥔 채 자식 리프·오른쪽 이웃을 W 로 잡고 나서 승격한다** (.50, 3f4816831, 2026-11-27): `btree_merge_node_and_advance ()` — 부모 `nonleaf_latch_mode`(READ), 자식 리프 W btree.c:37032, 오른쪽 이웃 W 무조건 :37105, 그다음 `PGBUF_PROMOTE_ONLY_READER`(실패하면 부모 W 로 재시작). 루트를 READ 로 쥔 스캔과 공존해 리프끼리 순환할 수 있다(이슈의 경우 B). — 정소희(.50) 2026-11-27, 환류 2026-12-02
+
 ## 3. 예비 이슈 사항
 
 > 미수정 버그·의심·문서 정정 후보·구조적 한계. 해소되면 삭제가 아니라 "해소됨(커밋/PR)"로 갱신.
@@ -754,6 +757,7 @@ CBRD-27355 의 CI abort 는 ①이 유력했고(선행 케이스 에러 폭풍 �
 - **[src-storage §3] 래치 대기가 타임아웃 나도 BCB 의 `waiter_exists` 는 지워지지 않는다 — 그 뒤로는 READ 로만 잡힌 페이지의 READ 요청도 막힌다** (.51, ef12ae8ce, 2026-11-17): `pgbuf_latch_bcb_upon_fix ()` 는 READ 로 잡힌 페이지에 대한 READ 요청을 `waiter_exists` 가 서 있으면 막는다(page_buffer.c:7043). 대기가 타임아웃 나면 `pgbuf_timed_sleep ()` 이 `pgbuf_timed_sleep_error_handling ()`(:7859)으로 그 스레드를 대기열에서 빼고 남은 READ 대기자에게 래치를 줄 뿐, 대기열이 비어도 표시를 지우지 않는다(쥔 쪽이 래치를 놓을 때의 깨우기 처리에서야 지워진다). 재현: 100행 힙 페이지를 `sleep (1)` 스캔이 쥔 동안 같은 페이지의 UPDATE 가 30초 래치 타임아웃(-836·-72)하면, 뒤이은 `select count (*)` 가 30.9초 기다린 뒤 -836·-72 로 철회된다(UPDATE 없이는 0.1초). CBRD-26425(`58cef8e01`, 원자 래치) 전에는 `pgbuf_is_exist_blocked_reader_writer ()` 로 대기열을 직접 훑었다. CBRD-27084(`e8b961468`)는 flush 깨우기·인터럽트 경로만 맞췄다. CBRD-27739(같은 함수의 fcnt 누수)의 gdb 관찰 waiter=1·대기열 빔도 이 표시다. **미수정**(develop) — CBRD-28163 / PR#8587 draft(`cae32d077`, 미머지: 포기 경로의 세 출구에서 막힌 reader·writer 가 없으면 표시를 지움). 같은 표시의 다른 원천 — 조건부 래치 거절(:7092-7095·:7108-7112 가 CAS 로 세우고 :7227-7259 에서 줄 서지 않고 돌아감)은 PR 범위 밖으로 남겼다(사용자 결정 11-17). 맨 앞이 포기할 때 flush 대기자 뒤의 READ 대기자는 승계받지 못한다(case 3 루프가 flush 대기자에서 멈춤, develop 동일 — 독립 리뷰 indep-3). 재현 claude-workspace `projects/CBRD-28031/repro/W1-waiter-exists-timeout/`, 단위 dev4 `unit/storage/page_buffer.timed_sleep_error_handling`, 모델 dev4 `tla/storage/latch_waiter_flag`. — 정소희(.52 환류) 2026-11-18
 
 - **[해소됨 — CBRD-28163, PR#8587 develop `3f4816831` 2026-11-25] [storage/page_buffer §3] 대기를 포기한 스레드가 빠진 뒤 막힌 reader·writer 가 없어도 `waiter_exists` 가 선 채 남아, READ 로만 잡힌 페이지의 비보유 READ 요청이 막힌다** (.51, develop 051a19c35, 2026-11-24): `pgbuf_timed_sleep_error_handling ()` 의 세 출구 모두 표시를 맞추지 않음. **미수정**(develop) — PR#8587(CBRD-28163, 2e6e08e44)이 함수 끝에서 `pgbuf_is_exist_blocked_reader_writer ()` 로 지운다. — 정소희(.52 환류) 2026-11-26
+- **[src-storage §3] `btree_find_min_or_max_key ()` 는 루프에서 key_value 를 비우지 않고 덮어써 첫 열 NULL 다중 열 인덱스의 MIN/MAX 가 키를 샌다** (.50, 86811ab6d, 2026-12-02, SERVER/SA): btree.c:22680~, `btree_is_key_visible ()` 가 clear_key 를 돌려주지 않아 호출자가 비울지 모름. 첫 열을 꺼낼 때 `pr_midxkey_get_element_nocopy` 여도 압축 문자열(255바이트 이상)은 버퍼를 잡으므로 `pr_clear_value` 가 필요. **미수정**(PR#8869). — 정소희(.50) 2026-12-02, 환류 2026-12-02
 
 ## 4. 진행중인 작업
 

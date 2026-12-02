@@ -19,12 +19,12 @@
 <li><a href="measurement.html">측정 방법론</a></li>
 <li class="grp">모듈</li>
 <li><a href="src-base.html"><span>src/base</span><span class="bd"><span class="cnt">12</span><span class="iss">⚠4</span></span></a></li>
-<li><a href="src-storage.html"><span>src/storage</span><span class="bd"><span class="cnt">44</span><span class="iss">⚠46</span></span></a></li>
-<li><a href="src-transaction.html" class="cur"><span>src/transaction</span><span class="bd"><span class="cnt">22</span><span class="iss">⚠10</span></span></a></li>
-<li><a href="src-query.html"><span>src/query</span><span class="bd"><span class="cnt">43</span><span class="iss">⚠63</span></span></a></li>
+<li><a href="src-storage.html"><span>src/storage</span><span class="bd"><span class="cnt">45</span><span class="iss">⚠47</span></span></a></li>
+<li><a href="src-transaction.html" class="cur"><span>src/transaction</span><span class="bd"><span class="cnt">23</span><span class="iss">⚠11</span></span></a></li>
+<li><a href="src-query.html"><span>src/query</span><span class="bd"><span class="cnt">44</span><span class="iss">⚠69</span></span></a></li>
 <li><a href="src-xasl.html"><span>src/xasl</span><span class="bd"><span class="cnt">3</span><span class="iss">⚠4</span></span></a></li>
-<li><a href="src-optimizer.html"><span>src/optimizer</span><span class="bd"><span class="cnt">36</span><span class="iss">⚠50</span></span></a></li>
-<li><a href="src-parser.html"><span>src/parser</span><span class="bd"><span class="cnt">16</span><span class="iss">⚠23</span></span></a></li>
+<li><a href="src-optimizer.html"><span>src/optimizer</span><span class="bd"><span class="cnt">37</span><span class="iss">⚠50</span></span></a></li>
+<li><a href="src-parser.html"><span>src/parser</span><span class="bd"><span class="cnt">17</span><span class="iss">⚠26</span></span></a></li>
 <li><a href="src-compat.html"><span>src/compat</span><span class="bd"><span class="cnt">13</span><span class="iss">⚠7</span></span></a></li>
 <li><a href="src-object.html"><span>src/object</span><span class="bd"><span class="cnt">15</span><span class="iss">⚠11</span></span></a></li>
 <li><a href="src-executables.html"><span>src/executables</span><span class="bd"><span class="cnt">6</span><span class="iss">⚠3</span></span></a></li>
@@ -40,7 +40,7 @@
 <li><a href="unit_tests.html"><span>unit_tests</span><span class="bd"><span class="cnt">2</span><span class="iss">⚠3</span></span></a></li></ul>
 </nav>
 <main>
-<h1>src/transaction</h1><p class="lede">§1 목적·사용처(함수별) · §2 분석(함수별·통합) · §3 예비 이슈 · §4 진행중인 작업 · ⚠ 이슈 10건</p>
+<h1>src/transaction</h1><p class="lede">§1 목적·사용처(함수별) · §2 분석(함수별·통합) · §3 예비 이슈 · §4 진행중인 작업 · ⚠ 이슈 11건</p>
 <blockquote>기준: upstream/develop 95b79e7ed (2026-08-27)</blockquote>
 <h3>1. 소스 목적 및 사용처 (함수별)</h3>
 <p>MVCC, WAL, 락, 리커버리, 부트를 담당하는 서버 측 최대 모듈. 핵심 파일: <code>lock_manager.c</code>(락 획득· 에스컬레이션·데드락, ~15K+)와 <code>wait_for_graph.c</code>, <code>mvcc.c</code>, <code>log_manager.c</code>/<code>log_append.cpp</code>(WAL), <code>log_recovery.c</code>(ARIES, ~15K+), <code>log_page_buffer.c</code>(로그 페이지 I/O·체크포인트), <code>boot_sr.c</code>/<code>boot_cl.c</code>, <code>log_tran_table.c</code>(트랜잭션 테이블), <code>transaction_sr.c</code>/<code>transaction_cl.c</code>(commit/abort/savepoint).</p>
@@ -189,6 +189,10 @@
 <ul>
 <li><strong>[src-transaction §2 / src-storage §3] 고유 인덱스에 쓰다가 철회되면, 철회가 고유 통계를 되돌리려고 그 B-tree 의 루트를 READ 로 고정한다</strong> (.51, ef12ae8ce, 2026-11-17, gdb): <code>return_error_to_client → xtran_server_abort → log_abort → log_abort_local → log_update_global_btid_online_index_stats → … logtb_tran_update_stats_online_index_rb → btree_get_class_oid_of_unique_btid → btree_fix_root_with_info (READ)</code>. 같은 트랜잭션의 바깥 커버링 스캔이 그 루트(키가 적으면 리프와 같다)를 쥔 채 저장 함수를 부른 상황 — CBRD-27591 의 커버링 꼴, CBRD-28031 머지 이후 — 에서는 위 두 사실과 겹쳐 문장이 영구히 멈춘다(클라이언트가 끊겨 바깥 스레드가 -186 으로 빠질 때까지). 비고유 인덱스는 이 재고정이 없어 래치 타임아웃 뒤 오류로 끝난다. 재현 claude-workspace <code>projects/CBRD-28031/repro/G4-R2-01-develop-hang/</code>, CBRD-27591 코멘트 4778614. — 정소희(.52 환류) 2026-11-18</li>
 </ul>
+<h4>환류 2026-12-02 — 대기소(staging)에서 옮긴 사실</h4>
+<ul>
+<li><strong>[src-transaction §2] loaddb 다중 삽입은 새 힙 페이지를 W 로 쥔 채 인덱스에 삽입한다(힙 W → 리프 W)</strong> (.50, 3f4816831, 2026-11-27): <code>locator_multi_insert_force ()</code> <code>cache_last_fix_page = true</code> + home_hint locator_sr.c:16832, heap_file.c:26874. 호출은 load_server_loader.cpp:1056 하나. — 정소희(.50) 2026-11-27, 환류 2026-12-02</li>
+</ul>
 <h3>3. 예비 이슈 사항</h3>
 <blockquote>미수정 버그·의심·문서 정정 후보·구조적 한계. 해소되면 삭제가 아니라 "해소됨(커밋/PR)"로 갱신.</blockquote>
 <ul>
@@ -207,6 +211,7 @@
 <li>실측: develop debug 에 오류 UNION ALL 3000번 × 4세션 + 짧은 질의 20000번 × 12세션 → :2851 SIGSEGV(코어로 확인). release 는 같은 부하로 재현 안 됨(한 번 읽는 코드로 컴파일된 것으로 보임).</li>
 <li>수정 PR#8427 <code>488dcb882</code>(미머지): 두 곳 모두 지역 변수에 한 번 읽어 씀. — 정소희(.52) 2026-11-09</li>
 </ul>
+<li><strong>[src-transaction §3] MVCC 재평가가 힙 페이지를 쥔 채 WHERE 전체를 평가한다</strong> (.50, 3f4816831, 2026-11-27): <code>locator_lock_and_get_object_with_evaluation ()</code> locator_sr.c:15958 — :16651·:16667·:16679 평가, 놓는 곳 :16095. 인덱스 스캔 쪽 호출(scan_manager.c:7060)도 같다. <strong>미수정</strong>(CBRD-28426 표 F). — 정소희(.50) 2026-11-27, 환류 2026-12-02</li>
 </ul>
 <h3>4. 진행중인 작업</h3>
 <blockquote>각 컨테이너가 자기 소절을 직접 관리한다. 완료되면 지우지 말고 "완료(PR/커밋)"로 갱신.</blockquote>

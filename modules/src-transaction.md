@@ -218,6 +218,9 @@ MVCC, WAL, 락, 리커버리, 부트를 담당하는 서버 측 최대 모듈. �
 ### 환류 2026-11-18 — 대기소(staging)에서 옮긴 사실
 - **[src-transaction §2 / src-storage §3] 고유 인덱스에 쓰다가 철회되면, 철회가 고유 통계를 되돌리려고 그 B-tree 의 루트를 READ 로 고정한다** (.51, ef12ae8ce, 2026-11-17, gdb): `return_error_to_client → xtran_server_abort → log_abort → log_abort_local → log_update_global_btid_online_index_stats → … logtb_tran_update_stats_online_index_rb → btree_get_class_oid_of_unique_btid → btree_fix_root_with_info (READ)`. 같은 트랜잭션의 바깥 커버링 스캔이 그 루트(키가 적으면 리프와 같다)를 쥔 채 저장 함수를 부른 상황 — CBRD-27591 의 커버링 꼴, CBRD-28031 머지 이후 — 에서는 위 두 사실과 겹쳐 문장이 영구히 멈춘다(클라이언트가 끊겨 바깥 스레드가 -186 으로 빠질 때까지). 비고유 인덱스는 이 재고정이 없어 래치 타임아웃 뒤 오류로 끝난다. 재현 claude-workspace `projects/CBRD-28031/repro/G4-R2-01-develop-hang/`, CBRD-27591 코멘트 4778614. — 정소희(.52 환류) 2026-11-18
 
+### 환류 2026-12-02 — 대기소(staging)에서 옮긴 사실
+- **[src-transaction §2] loaddb 다중 삽입은 새 힙 페이지를 W 로 쥔 채 인덱스에 삽입한다(힙 W → 리프 W)** (.50, 3f4816831, 2026-11-27): `locator_multi_insert_force ()` `cache_last_fix_page = true` + home_hint locator_sr.c:16832, heap_file.c:26874. 호출은 load_server_loader.cpp:1056 하나. — 정소희(.50) 2026-11-27, 환류 2026-12-02
+
 ## 3. 예비 이슈 사항
 
 > 미수정 버그·의심·문서 정정 후보·구조적 한계. 해소되면 삭제가 아니라 "해소됨(커밋/PR)"로 갱신.
@@ -257,6 +260,7 @@ MVCC, WAL, 락, 리커버리, 부트를 담당하는 서버 측 최대 모듈. �
   - 연결 항목은 `css_Conn_array`(connection_sr.c:455, 서버 시작 때 malloc, `css_free_conn` 은 반납)라 읽은 포인터는 해제 메모리가 아니다. loaddb 작업 스레드는 `TT_LOADDB` 라 매퍼가 건너뛴다.
   - 실측: develop debug 에 오류 UNION ALL 3000번 × 4세션 + 짧은 질의 20000번 × 12세션 → :2851 SIGSEGV(코어로 확인). release 는 같은 부하로 재현 안 됨(한 번 읽는 코드로 컴파일된 것으로 보임).
   - 수정 PR#8427 `488dcb882`(미머지): 두 곳 모두 지역 변수에 한 번 읽어 씀. — 정소희(.52) 2026-11-09
+- **[src-transaction §3] MVCC 재평가가 힙 페이지를 쥔 채 WHERE 전체를 평가한다** (.50, 3f4816831, 2026-11-27): `locator_lock_and_get_object_with_evaluation ()` locator_sr.c:15958 — :16651·:16667·:16679 평가, 놓는 곳 :16095. 인덱스 스캔 쪽 호출(scan_manager.c:7060)도 같다. **미수정**(CBRD-28426 표 F). — 정소희(.50) 2026-11-27, 환류 2026-12-02
 
 ## 4. 진행중인 작업
 
