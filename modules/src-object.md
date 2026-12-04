@@ -232,6 +232,9 @@ primitive 타입 연산, 디스크↔메모리 변환. 접두사: `sm_`(schema),
   (query_opfunc.c `qdata_operand_coercion_error` → `tp_domain_status_er_set`), ORDER BY LIMIT(query_executor.c:4031 OVERFLOW 면 한계를 버린다),
   inst_num 경계(fetch.c:2557, BIGINT). — 정소희(.50) 2026-10-28
 
+### 환류 2026-12-04 — 대기소(staging)에서 옮긴 사실
+- **[src-object §2] `setobj_check_domain ()` 은 집합 값의 도메인이 컬럼 도메인과 같으면 원소를 검사하지 않는다 — 원소 도메인을 컬럼과 같게 잘못 정하면 길이 검사가 통째로 빠진다** (.52, develop 6e7ea8c6d 정적, 2026-12-04, CBRD-28566): set_object.c:4573 부근. 도메인이 다르면 원소마다 변환을 거쳐 길이 초과가 -181 로 드러난다. CLIENT. — 정소희(.52) 2026-12-04, 환류 2026-12-04
+
 ## 3. 예비 이슈 사항
 
 > 미수정 버그·의심·문서 정정 후보·구조적 한계. 해소되면 삭제가 아니라 "해소됨(커밋/PR)"로 갱신.
@@ -273,6 +276,7 @@ primitive 타입 연산, 디스크↔메모리 변환. 접두사: `sm_`(schema),
   - **수정됨 — PR#8413(머지됨 `262a23219`)**: ALL CLASSES 를 클래스당 한 번, 요청한 방식으로 처리한다. 통계 전용 단계는 `WITH NO HISTOGRAM` 일 때만 돈다(§2). 클래스당 이중 수집을 먼저 적은 항목은 src-storage §3. — 정소희(.52) 2026-11-09
 
 - **[미수정] `pr_clone_value ()` 는 실패를 돌려주지 않는다 — `!= NO_ERROR` 검사는 죽은 코드다** (.51, b02c917b5, 2026-11-20): `type->setval (dest, src, true)` 의 반환을 버리고 늘 `NO_ERROR` 를 돌려준다(object_primitive.c:2120·2133). 문자열 복사본의 할당이 실패하면 `mr_setval_string ()` 은 dest 를 NULL 로 두고 `er_errid ()` 를 돌려주는데(object_primitive.c:10604~10609, 오류는 `hl_lea_alloc ()` 이 `ER_OUT_OF_VIRTUAL_MEMORY` 로 세운다 — lea_heap.c:346), 그 코드가 사라져 호출자는 오류가 세워진 채 NULL 을 값으로 쓴다. `pr_copy_value ()` 의 실패 분기(object_primitive.c:2150)도 같은 이유로 닿지 않는다. 실패를 알아야 하는 자리는 타입의 `setval` 을 직접 부르거나 `qdata_copy_db_value ()`(true/false, query_opfunc.c:311)를 쓴다. 실제 사례: 식 컴파일의 실행당 한 번 generic step 이 이 호출로 슬롯에 복제해, 할당 실패 시 `col LIKE ?` 의 경계가 그 실행 내내 NULL 이 되어 오류 없이 0 행(PR#8623 리뷰, gdb 주입으로 재현) — `expr_slot_clone ()`(expr_compile.c) 으로 고침. 같은 파일의 `expr_k_relabel ()` 도 같은 꼴이었다(develop 선재, 같은 커밋에서 고침).
+- **[src-object §3] 버퍼 없는 최대 문자열(`db_value_domain_max ()`, `is_max_string`, buf NULL·size 0)의 디스크 길이를 `mr_lengthval_string_internal ()` 은 0 으로, `mr_writeval_string_internal ()` 은 빈 문자열(#6472)로 쓴다 — list file 튜플 조립(`qfile_tuple_put_value ()`, #7866)의 '계산 크기 = 쓴 크기' 검사에서 debug assert·release -495** (.52, develop 987489992 debug CS 동적, 2026-12-03, CBRD-28566): object_primitive.c. develop 에서 `SELECT like_match_upper_bound(s) FROM t`(s = '') 로 서버 다운. 빈 문자열의 인코딩 크기는 `or_varchar_length (0)` = 1(CHAR 정렬), `or_packed_varchar_length (0)` = 4(INT 정렬). SERVER. **develop 미수정** — PR#8893 56251a730 이 같은 크기로 세게 고침(미머지). — 정소희(.52) 2026-12-04, 환류 2026-12-04
 
 ## 4. 진행중인 작업
 

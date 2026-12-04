@@ -221,6 +221,10 @@ MVCC, WAL, 락, 리커버리, 부트를 담당하는 서버 측 최대 모듈. �
 ### 환류 2026-12-02 — 대기소(staging)에서 옮긴 사실
 - **[src-transaction §2] loaddb 다중 삽입은 새 힙 페이지를 W 로 쥔 채 인덱스에 삽입한다(힙 W → 리프 W)** (.50, 3f4816831, 2026-11-27): `locator_multi_insert_force ()` `cache_last_fix_page = true` + home_hint locator_sr.c:16832, heap_file.c:26874. 호출은 load_server_loader.cpp:1056 하나. — 정소희(.50) 2026-11-27, 환류 2026-12-02
 
+### 환류 2026-12-04 — 대기소(staging)에서 옮긴 사실
+- **[src-transaction §2] 복구 분석이 끝난 뒤 `end_redo_lsa` 는 로그가 end-of-log 레코드로 끝나면 그 레코드의 주소이고, append 주소도 그 자리다** (.51, 6dc6a97eb, 2026-12-02): `log_recovery_analysis ()` 는 레코드마다 종류를 보기 전에 `LSA_COPY (end_redo_lsa, &lsa)` 를 하고, LOG_END_OF_LOG 를 만나면 `log_rv_analysis_log_end ()` 가 `LOG_RESET_APPEND_LSA (log_lsa)` 로 append 주소를 그 레코드 자리로 되돌린다(아카이브 페이지면 하지 않음). EOF 레코드를 못 찾은 경로는 append 를 `log_startof_nxrec ()` 로 마지막 레코드 다음에, 깨진 페이지 경로는 첫 깨진 레코드 자리에 둔다. 그래서 "로그에 있는 주소" 의 위쪽 경계는 `end_redo_lsa` 가 아니라 분석 뒤의 append 주소다. — 정소희(.51 작성, .52 환류) 2026-12-02
+- **[src-transaction §2] MVCC 연산 레코드는 prior list 에 들어갈 때 헤더의 `mvcc_op_log_lsa` 를 고리(`vacuum_info.prev_mvcc_op_log_lsa`)로 단다 — 재기동 복구 중에도** (.51, develop 1b7415b8f 계열·PR#8871 4e6105911, 2026-12-02): `prior_lsa_next_record_internal ()`(log_append.cpp) 가 LOG_MVCC_UNDO/UNDOREDO/DIFF_UNDOREDO 와 LOGICAL_MVCC_UNDO sysop end 에 대해 고리를 달고 `prior_update_header_mvcc_info ()` 로 헤더를 옮긴다. 복구 중(`!LOG_ISRESTARTED ()`) 붙는 RVOOS_NOTIFY_VACUUM(정리 단계 `log_recovery_finish_all_postpone ()` 이 OOS drop postpone 을 다시 돌림)은 MVCCID 없이 `mvcc_op_log_lsa`·`does_block_need_vacuum` 만 바꾸고, 복구 중 append 는 block 을 만들지 않는다(`LOG_ISRESTARTED () &&` 조건) — block 은 vacuum 기동 때 `vacuum_recover_lost_block_data ()` 가 고리를 걸어 다시 만든다. — 정소희(.51 작성, .52 환류) 2026-12-02
+
 ## 3. 예비 이슈 사항
 
 > 미수정 버그·의심·문서 정정 후보·구조적 한계. 해소되면 삭제가 아니라 "해소됨(커밋/PR)"로 갱신.
@@ -261,6 +265,7 @@ MVCC, WAL, 락, 리커버리, 부트를 담당하는 서버 측 최대 모듈. �
   - 실측: develop debug 에 오류 UNION ALL 3000번 × 4세션 + 짧은 질의 20000번 × 12세션 → :2851 SIGSEGV(코어로 확인). release 는 같은 부하로 재현 안 됨(한 번 읽는 코드로 컴파일된 것으로 보임).
   - 수정 PR#8427 `488dcb882`(미머지): 두 곳 모두 지역 변수에 한 번 읽어 씀. — 정소희(.52) 2026-11-09
 - **[src-transaction §3] MVCC 재평가가 힙 페이지를 쥔 채 WHERE 전체를 평가한다** (.50, 3f4816831, 2026-11-27): `locator_lock_and_get_object_with_evaluation ()` locator_sr.c:15958 — :16651·:16667·:16679 평가, 놓는 곳 :16095. 인덱스 스캔 쪽 호출(scan_manager.c:7060)도 같다. **미수정**(CBRD-28426 표 F). — 정소희(.50) 2026-11-27, 환류 2026-12-02
+- **[src-transaction §3] 헤더의 `mvcc_op_log_lsa` 가 크래시 뒤 디스크의 로그 끝(EOF 레코드 자리)과 같으면 재기동 중 vacuum 이 assert 로 죽는다** (.51, 6dc6a97eb·PR#8871 7c37ccf82, 2026-12-02): EOF 자리에 MVCC 레코드 하나가 붙고 헤더만 먼저 기록된 채 죽으면(redo 구간에 다른 MVCC 레코드 없음), 복구가 그 자리에 쓴 레코드를 vacuum 이 MVCC 레코드로 읽어 `vacuum_process_log_record ()` 의 `assert (false)`(vacuum.c:4389). 서버 모드 gdb 결정적 재현: claude-workspace `projects/CBRD-28504/repro/repro_eq.sh`. **머지됨**(develop 5163ec444, PR#8871 — `4e6105911` 이 append 주소 이상이면 vacuum block 캐시를 비우게 고침). — 정소희(.51 작성, .52 환류) 2026-12-02
 
 ## 4. 진행중인 작업
 

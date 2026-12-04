@@ -20,13 +20,13 @@
 <li class="grp">모듈</li>
 <li><a href="src-base.html"><span>src/base</span><span class="bd"><span class="cnt">12</span><span class="iss">⚠4</span></span></a></li>
 <li><a href="src-storage.html"><span>src/storage</span><span class="bd"><span class="cnt">45</span><span class="iss">⚠47</span></span></a></li>
-<li><a href="src-transaction.html" class="cur"><span>src/transaction</span><span class="bd"><span class="cnt">23</span><span class="iss">⚠11</span></span></a></li>
-<li><a href="src-query.html"><span>src/query</span><span class="bd"><span class="cnt">44</span><span class="iss">⚠69</span></span></a></li>
+<li><a href="src-transaction.html" class="cur"><span>src/transaction</span><span class="bd"><span class="cnt">24</span><span class="iss">⚠12</span></span></a></li>
+<li><a href="src-query.html"><span>src/query</span><span class="bd"><span class="cnt">45</span><span class="iss">⚠71</span></span></a></li>
 <li><a href="src-xasl.html"><span>src/xasl</span><span class="bd"><span class="cnt">3</span><span class="iss">⚠4</span></span></a></li>
-<li><a href="src-optimizer.html"><span>src/optimizer</span><span class="bd"><span class="cnt">37</span><span class="iss">⚠50</span></span></a></li>
-<li><a href="src-parser.html"><span>src/parser</span><span class="bd"><span class="cnt">17</span><span class="iss">⚠26</span></span></a></li>
+<li><a href="src-optimizer.html"><span>src/optimizer</span><span class="bd"><span class="cnt">37</span><span class="iss">⚠52</span></span></a></li>
+<li><a href="src-parser.html"><span>src/parser</span><span class="bd"><span class="cnt">18</span><span class="iss">⚠28</span></span></a></li>
 <li><a href="src-compat.html"><span>src/compat</span><span class="bd"><span class="cnt">13</span><span class="iss">⚠7</span></span></a></li>
-<li><a href="src-object.html"><span>src/object</span><span class="bd"><span class="cnt">15</span><span class="iss">⚠11</span></span></a></li>
+<li><a href="src-object.html"><span>src/object</span><span class="bd"><span class="cnt">16</span><span class="iss">⚠12</span></span></a></li>
 <li><a href="src-executables.html"><span>src/executables</span><span class="bd"><span class="cnt">6</span><span class="iss">⚠3</span></span></a></li>
 <li><a href="src-loaddb.html"><span>src/loaddb</span><span class="bd"><span class="cnt">7</span><span class="iss">⚠5</span></span></a></li>
 <li><a href="src-method.html"><span>src/method</span><span class="bd"><span class="cnt">3</span><span class="iss">⚠3</span></span></a></li>
@@ -40,7 +40,7 @@
 <li><a href="unit_tests.html"><span>unit_tests</span><span class="bd"><span class="cnt">2</span><span class="iss">⚠3</span></span></a></li></ul>
 </nav>
 <main>
-<h1>src/transaction</h1><p class="lede">§1 목적·사용처(함수별) · §2 분석(함수별·통합) · §3 예비 이슈 · §4 진행중인 작업 · ⚠ 이슈 11건</p>
+<h1>src/transaction</h1><p class="lede">§1 목적·사용처(함수별) · §2 분석(함수별·통합) · §3 예비 이슈 · §4 진행중인 작업 · ⚠ 이슈 12건</p>
 <blockquote>기준: upstream/develop 95b79e7ed (2026-08-27)</blockquote>
 <h3>1. 소스 목적 및 사용처 (함수별)</h3>
 <p>MVCC, WAL, 락, 리커버리, 부트를 담당하는 서버 측 최대 모듈. 핵심 파일: <code>lock_manager.c</code>(락 획득· 에스컬레이션·데드락, ~15K+)와 <code>wait_for_graph.c</code>, <code>mvcc.c</code>, <code>log_manager.c</code>/<code>log_append.cpp</code>(WAL), <code>log_recovery.c</code>(ARIES, ~15K+), <code>log_page_buffer.c</code>(로그 페이지 I/O·체크포인트), <code>boot_sr.c</code>/<code>boot_cl.c</code>, <code>log_tran_table.c</code>(트랜잭션 테이블), <code>transaction_sr.c</code>/<code>transaction_cl.c</code>(commit/abort/savepoint).</p>
@@ -193,6 +193,11 @@
 <ul>
 <li><strong>[src-transaction §2] loaddb 다중 삽입은 새 힙 페이지를 W 로 쥔 채 인덱스에 삽입한다(힙 W → 리프 W)</strong> (.50, 3f4816831, 2026-11-27): <code>locator_multi_insert_force ()</code> <code>cache_last_fix_page = true</code> + home_hint locator_sr.c:16832, heap_file.c:26874. 호출은 load_server_loader.cpp:1056 하나. — 정소희(.50) 2026-11-27, 환류 2026-12-02</li>
 </ul>
+<h4>환류 2026-12-04 — 대기소(staging)에서 옮긴 사실</h4>
+<ul>
+<li><strong>[src-transaction §2] 복구 분석이 끝난 뒤 <code>end_redo_lsa</code> 는 로그가 end-of-log 레코드로 끝나면 그 레코드의 주소이고, append 주소도 그 자리다</strong> (.51, 6dc6a97eb, 2026-12-02): <code>log_recovery_analysis ()</code> 는 레코드마다 종류를 보기 전에 <code>LSA_COPY (end_redo_lsa, &amp;lsa)</code> 를 하고, LOG_END_OF_LOG 를 만나면 <code>log_rv_analysis_log_end ()</code> 가 <code>LOG_RESET_APPEND_LSA (log_lsa)</code> 로 append 주소를 그 레코드 자리로 되돌린다(아카이브 페이지면 하지 않음). EOF 레코드를 못 찾은 경로는 append 를 <code>log_startof_nxrec ()</code> 로 마지막 레코드 다음에, 깨진 페이지 경로는 첫 깨진 레코드 자리에 둔다. 그래서 "로그에 있는 주소" 의 위쪽 경계는 <code>end_redo_lsa</code> 가 아니라 분석 뒤의 append 주소다. — 정소희(.51 작성, .52 환류) 2026-12-02</li>
+<li><strong>[src-transaction §2] MVCC 연산 레코드는 prior list 에 들어갈 때 헤더의 <code>mvcc_op_log_lsa</code> 를 고리(<code>vacuum_info.prev_mvcc_op_log_lsa</code>)로 단다 — 재기동 복구 중에도</strong> (.51, develop 1b7415b8f 계열·PR#8871 4e6105911, 2026-12-02): <code>prior_lsa_next_record_internal ()</code>(log_append.cpp) 가 LOG_MVCC_UNDO/UNDOREDO/DIFF_UNDOREDO 와 LOGICAL_MVCC_UNDO sysop end 에 대해 고리를 달고 <code>prior_update_header_mvcc_info ()</code> 로 헤더를 옮긴다. 복구 중(<code>!LOG_ISRESTARTED ()</code>) 붙는 RVOOS_NOTIFY_VACUUM(정리 단계 <code>log_recovery_finish_all_postpone ()</code> 이 OOS drop postpone 을 다시 돌림)은 MVCCID 없이 <code>mvcc_op_log_lsa</code>·<code>does_block_need_vacuum</code> 만 바꾸고, 복구 중 append 는 block 을 만들지 않는다(<code>LOG_ISRESTARTED () &amp;&amp;</code> 조건) — block 은 vacuum 기동 때 <code>vacuum_recover_lost_block_data ()</code> 가 고리를 걸어 다시 만든다. — 정소희(.51 작성, .52 환류) 2026-12-02</li>
+</ul>
 <h3>3. 예비 이슈 사항</h3>
 <blockquote>미수정 버그·의심·문서 정정 후보·구조적 한계. 해소되면 삭제가 아니라 "해소됨(커밋/PR)"로 갱신.</blockquote>
 <ul>
@@ -212,6 +217,7 @@
 <li>수정 PR#8427 <code>488dcb882</code>(미머지): 두 곳 모두 지역 변수에 한 번 읽어 씀. — 정소희(.52) 2026-11-09</li>
 </ul>
 <li><strong>[src-transaction §3] MVCC 재평가가 힙 페이지를 쥔 채 WHERE 전체를 평가한다</strong> (.50, 3f4816831, 2026-11-27): <code>locator_lock_and_get_object_with_evaluation ()</code> locator_sr.c:15958 — :16651·:16667·:16679 평가, 놓는 곳 :16095. 인덱스 스캔 쪽 호출(scan_manager.c:7060)도 같다. <strong>미수정</strong>(CBRD-28426 표 F). — 정소희(.50) 2026-11-27, 환류 2026-12-02</li>
+<li><strong>[src-transaction §3] 헤더의 <code>mvcc_op_log_lsa</code> 가 크래시 뒤 디스크의 로그 끝(EOF 레코드 자리)과 같으면 재기동 중 vacuum 이 assert 로 죽는다</strong> (.51, 6dc6a97eb·PR#8871 7c37ccf82, 2026-12-02): EOF 자리에 MVCC 레코드 하나가 붙고 헤더만 먼저 기록된 채 죽으면(redo 구간에 다른 MVCC 레코드 없음), 복구가 그 자리에 쓴 레코드를 vacuum 이 MVCC 레코드로 읽어 <code>vacuum_process_log_record ()</code> 의 <code>assert (false)</code>(vacuum.c:4389). 서버 모드 gdb 결정적 재현: claude-workspace <code>projects/CBRD-28504/repro/repro_eq.sh</code>. <strong>머지됨</strong>(develop 5163ec444, PR#8871 — <code>4e6105911</code> 이 append 주소 이상이면 vacuum block 캐시를 비우게 고침). — 정소희(.51 작성, .52 환류) 2026-12-02</li>
 </ul>
 <h3>4. 진행중인 작업</h3>
 <blockquote>각 컨테이너가 자기 소절을 직접 관리한다. 완료되면 지우지 말고 "완료(PR/커밋)"로 갱신.</blockquote>

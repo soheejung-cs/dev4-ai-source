@@ -20,13 +20,13 @@
 <li class="grp">모듈</li>
 <li><a href="src-base.html"><span>src/base</span><span class="bd"><span class="cnt">12</span><span class="iss">⚠4</span></span></a></li>
 <li><a href="src-storage.html"><span>src/storage</span><span class="bd"><span class="cnt">45</span><span class="iss">⚠47</span></span></a></li>
-<li><a href="src-transaction.html"><span>src/transaction</span><span class="bd"><span class="cnt">23</span><span class="iss">⚠11</span></span></a></li>
-<li><a href="src-query.html"><span>src/query</span><span class="bd"><span class="cnt">44</span><span class="iss">⚠69</span></span></a></li>
+<li><a href="src-transaction.html"><span>src/transaction</span><span class="bd"><span class="cnt">24</span><span class="iss">⚠12</span></span></a></li>
+<li><a href="src-query.html"><span>src/query</span><span class="bd"><span class="cnt">45</span><span class="iss">⚠71</span></span></a></li>
 <li><a href="src-xasl.html"><span>src/xasl</span><span class="bd"><span class="cnt">3</span><span class="iss">⚠4</span></span></a></li>
-<li><a href="src-optimizer.html"><span>src/optimizer</span><span class="bd"><span class="cnt">37</span><span class="iss">⚠50</span></span></a></li>
-<li><a href="src-parser.html"><span>src/parser</span><span class="bd"><span class="cnt">17</span><span class="iss">⚠26</span></span></a></li>
+<li><a href="src-optimizer.html"><span>src/optimizer</span><span class="bd"><span class="cnt">37</span><span class="iss">⚠52</span></span></a></li>
+<li><a href="src-parser.html"><span>src/parser</span><span class="bd"><span class="cnt">18</span><span class="iss">⚠28</span></span></a></li>
 <li><a href="src-compat.html"><span>src/compat</span><span class="bd"><span class="cnt">13</span><span class="iss">⚠7</span></span></a></li>
-<li><a href="src-object.html" class="cur"><span>src/object</span><span class="bd"><span class="cnt">15</span><span class="iss">⚠11</span></span></a></li>
+<li><a href="src-object.html" class="cur"><span>src/object</span><span class="bd"><span class="cnt">16</span><span class="iss">⚠12</span></span></a></li>
 <li><a href="src-executables.html"><span>src/executables</span><span class="bd"><span class="cnt">6</span><span class="iss">⚠3</span></span></a></li>
 <li><a href="src-loaddb.html"><span>src/loaddb</span><span class="bd"><span class="cnt">7</span><span class="iss">⚠5</span></span></a></li>
 <li><a href="src-method.html"><span>src/method</span><span class="bd"><span class="cnt">3</span><span class="iss">⚠3</span></span></a></li>
@@ -40,7 +40,7 @@
 <li><a href="unit_tests.html"><span>unit_tests</span><span class="bd"><span class="cnt">2</span><span class="iss">⚠3</span></span></a></li></ul>
 </nav>
 <main>
-<h1>src/object</h1><p class="lede">§1 목적·사용처(함수별) · §2 분석(함수별·통합) · §3 예비 이슈 · §4 진행중인 작업 · ⚠ 이슈 11건</p>
+<h1>src/object</h1><p class="lede">§1 목적·사용처(함수별) · §2 분석(함수별·통합) · §3 예비 이슈 · §4 진행중인 작업 · ⚠ 이슈 12건</p>
 <blockquote>기준: upstream/develop 95b79e7ed (2026-08-27)</blockquote>
 <h3>1. 소스 목적 및 사용처 (함수별)</h3>
 <p>스키마 관리, 시스템 카탈로그, 권한, 트리거, information_schema, 클라이언트 객체 캐시(workspace), primitive 타입 연산, 디스크↔메모리 변환. 접두사: <code>sm_</code>(schema), <code>au_</code>(auth), <code>tr_</code>(trigger), <code>ws_</code>(workspace), <code>pr_</code>/<code>mr_</code>(primitive), <code>tp_</code>(type/domain), <code>tf_</code>(transform), <code>classobj_</code>.</p>
@@ -164,6 +164,10 @@
 <li><strong>NaN 은 <code>OR_CHECK_SHORT_OVERFLOW</code> 를 통과해 SMALLINT 좁힘 UB 에 닿았다 (develop <code>e07b3b09a</code> 이전)</strong> (.50, <code>eb88ab4ea</code>, 2026-10-23 SA 실측 — 실측 빌드 <code>57e11b9d0</code> 는 develop 동치): Linux 의 <code>string_to_double</code> 은 <code>strtod</code>(porting.h:1022)라 <code>tp_atof</code>(object_domain.c:4695)가 <code>'nan'</code> 을 NaN 으로 받고, <code>OR_CHECK_SHORT_OVERFLOW(i)</code> = <code>(i) &gt; DB_INT16_MAX || (i) &lt; DB_INT16_MIN</code>(object_representation.h:119)은 NaN 에 거짓이다 → <code>CAST('nan' AS SMALLINT)</code>·<code>CAST(CAST('nan' AS DOUBLE) AS SMALLINT)</code> 가 오류 없이 <strong>0</strong>. INTEGER·BIGINT 는 <code>_FROM_FP</code> (<code>!(v &gt;= -B &amp;&amp; v &lt; B)</code>)가 NaN 을 오버플로로 본다. strict(COMPARE/OPERAND)는 <code>modf</code> 가 NaN 을 걸러 <code>DOMAIN_INCOMPATIBLE</code>. 16eb8474d 이전부터 있던 동작. 같은 구멍이 DOUBLE·MONETARY → TIME(<code>tp_value_convert_double_to_time</code>·<code>tp_value_convert_monetary_to_time</code>, <code>OR_CHECK_INT_OVERFLOW</code>)에도 있어 NaN 이 <code>12:00:0/ AM</code>(깨진 TIME)으로 나왔다(FLOAT → TIME 은 <code>_FROM_FP</code> 라 overflow). <strong>바뀐 내용 (<code>e07b3b09a</code>)</strong>: SMALLINT 의 실수 검사가 안쪽 꼴(<code>! (number &gt;= DB_INT16_MIN &amp;&amp; number &lt;= DB_INT16_MAX)</code>, :166)이고 TIME 두 변환기가 <code>tp_double_int_overflow ()</code> 를 쓴다(:2164·:2192) — NaN → SMALLINT·TIME 은 <code>DOMAIN_OVERFLOW</code>, strict 도 범위 검사(:411)가 <code>modf</code> 보다 먼저라 <code>DOMAIN_OVERFLOW</code>. — 정소희(.50) 2026-10-28</li>
 <li><strong>비교는 실수·문자열을 정수 타입으로 좁히지 않는다</strong> (.50, <code>eb88ab4ea</code>, 2026-10-23 정적): 비교 변환기 <code>domain_compare_converter</code> (domain_rules.c:1350)는 strict 가 아니라 <strong>ASSIGN 변환기</strong>를 쓰지만, 방향을 정하는 <code>tp_value_compare_common_domain</code>(object_domain.c)이 문자열 대 수는 양쪽 DOUBLE(<code>TP_COMPARE_COERCE_TO_DOUBLE</code>), 수 대 수는 <code>db_type_rank</code>(object_domain.c:107: SHORT &lt; INTEGER &lt; BIGINT &lt; NUMERIC &lt; FLOAT &lt; DOUBLE &lt; MONETARY)가 높은 쪽으로 올린다 → 변환기의 실수 → 정수 좁힘 분기에는 닿지 않는다. 인덱스 키 strict 변환 (scan_manager.c:1739)과 <code>tp_value_coerce_strict</code>(object_domain.c:5415)는 결과가 <code>DOMAIN_COMPATIBLE</code> 인지만 본다. 상태를 구분하는 호출자: 파서 상수 강제 변환(type_checking.c:19734 OVERFLOW → ER_IT_DATA_OVERFLOW, INCOMPATIBLE → ER_IT_INCOMPATIBLE_DATATYPE), 연산자 피연산자 변환 (query_opfunc.c <code>qdata_operand_coercion_error</code> → <code>tp_domain_status_er_set</code>), ORDER BY LIMIT(query_executor.c:4031 OVERFLOW 면 한계를 버린다), inst_num 경계(fetch.c:2557, BIGINT). — 정소희(.50) 2026-10-28</li>
 </ul>
+<h4>환류 2026-12-04 — 대기소(staging)에서 옮긴 사실</h4>
+<ul>
+<li><strong>[src-object §2] <code>setobj_check_domain ()</code> 은 집합 값의 도메인이 컬럼 도메인과 같으면 원소를 검사하지 않는다 — 원소 도메인을 컬럼과 같게 잘못 정하면 길이 검사가 통째로 빠진다</strong> (.52, develop 6e7ea8c6d 정적, 2026-12-04, CBRD-28566): set_object.c:4573 부근. 도메인이 다르면 원소마다 변환을 거쳐 길이 초과가 -181 로 드러난다. CLIENT. — 정소희(.52) 2026-12-04, 환류 2026-12-04</li>
+</ul>
 <h3>3. 예비 이슈 사항</h3>
 <blockquote>미수정 버그·의심·문서 정정 후보·구조적 한계. 해소되면 삭제가 아니라 "해소됨(커밋/PR)"로 갱신.</blockquote>
 <ul>
@@ -187,6 +191,7 @@
 </ul>
 <ul>
 <li><strong>[미수정] <code>pr_clone_value ()</code> 는 실패를 돌려주지 않는다 — <code>!= NO_ERROR</code> 검사는 죽은 코드다</strong> (.51, b02c917b5, 2026-11-20): <code>type-&gt;setval (dest, src, true)</code> 의 반환을 버리고 늘 <code>NO_ERROR</code> 를 돌려준다(object_primitive.c:2120·2133). 문자열 복사본의 할당이 실패하면 <code>mr_setval_string ()</code> 은 dest 를 NULL 로 두고 <code>er_errid ()</code> 를 돌려주는데(object_primitive.c:10604~10609, 오류는 <code>hl_lea_alloc ()</code> 이 <code>ER_OUT_OF_VIRTUAL_MEMORY</code> 로 세운다 — lea_heap.c:346), 그 코드가 사라져 호출자는 오류가 세워진 채 NULL 을 값으로 쓴다. <code>pr_copy_value ()</code> 의 실패 분기(object_primitive.c:2150)도 같은 이유로 닿지 않는다. 실패를 알아야 하는 자리는 타입의 <code>setval</code> 을 직접 부르거나 <code>qdata_copy_db_value ()</code>(true/false, query_opfunc.c:311)를 쓴다. 실제 사례: 식 컴파일의 실행당 한 번 generic step 이 이 호출로 슬롯에 복제해, 할당 실패 시 <code>col LIKE ?</code> 의 경계가 그 실행 내내 NULL 이 되어 오류 없이 0 행(PR#8623 리뷰, gdb 주입으로 재현) — <code>expr_slot_clone ()</code>(expr_compile.c) 으로 고침. 같은 파일의 <code>expr_k_relabel ()</code> 도 같은 꼴이었다(develop 선재, 같은 커밋에서 고침).</li>
+<li><strong>[src-object §3] 버퍼 없는 최대 문자열(<code>db_value_domain_max ()</code>, <code>is_max_string</code>, buf NULL·size 0)의 디스크 길이를 <code>mr_lengthval_string_internal ()</code> 은 0 으로, <code>mr_writeval_string_internal ()</code> 은 빈 문자열(#6472)로 쓴다 — list file 튜플 조립(<code>qfile_tuple_put_value ()</code>, #7866)의 '계산 크기 = 쓴 크기' 검사에서 debug assert·release -495</strong> (.52, develop 987489992 debug CS 동적, 2026-12-03, CBRD-28566): object_primitive.c. develop 에서 <code>SELECT like_match_upper_bound(s) FROM t</code>(s = '') 로 서버 다운. 빈 문자열의 인코딩 크기는 <code>or_varchar_length (0)</code> = 1(CHAR 정렬), <code>or_packed_varchar_length (0)</code> = 4(INT 정렬). SERVER. <strong>develop 미수정</strong> — PR#8893 56251a730 이 같은 크기로 세게 고침(미머지). — 정소희(.52) 2026-12-04, 환류 2026-12-04</li>
 </ul>
 <h3>4. 진행중인 작업</h3>
 <blockquote>각 컨테이너가 자기 소절을 직접 관리한다. 완료되면 지우지 말고 "완료(PR/커밋)"로 갱신.</blockquote>
