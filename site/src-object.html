@@ -18,15 +18,15 @@
 <li><a href="cross.html">모듈 경계</a></li>
 <li><a href="measurement.html">측정 방법론</a></li>
 <li class="grp">모듈</li>
-<li><a href="src-base.html"><span>src/base</span><span class="bd"><span class="cnt">12</span><span class="iss">⚠4</span></span></a></li>
-<li><a href="src-storage.html"><span>src/storage</span><span class="bd"><span class="cnt">45</span><span class="iss">⚠47</span></span></a></li>
-<li><a href="src-transaction.html"><span>src/transaction</span><span class="bd"><span class="cnt">24</span><span class="iss">⚠12</span></span></a></li>
-<li><a href="src-query.html"><span>src/query</span><span class="bd"><span class="cnt">45</span><span class="iss">⚠71</span></span></a></li>
+<li><a href="src-base.html"><span>src/base</span><span class="bd"><span class="cnt">13</span><span class="iss">⚠5</span></span></a></li>
+<li><a href="src-storage.html"><span>src/storage</span><span class="bd"><span class="cnt">46</span><span class="iss">⚠48</span></span></a></li>
+<li><a href="src-transaction.html"><span>src/transaction</span><span class="bd"><span class="cnt">25</span><span class="iss">⚠12</span></span></a></li>
+<li><a href="src-query.html"><span>src/query</span><span class="bd"><span class="cnt">45</span><span class="iss">⚠78</span></span></a></li>
 <li><a href="src-xasl.html"><span>src/xasl</span><span class="bd"><span class="cnt">3</span><span class="iss">⚠4</span></span></a></li>
-<li><a href="src-optimizer.html"><span>src/optimizer</span><span class="bd"><span class="cnt">37</span><span class="iss">⚠52</span></span></a></li>
-<li><a href="src-parser.html"><span>src/parser</span><span class="bd"><span class="cnt">18</span><span class="iss">⚠28</span></span></a></li>
+<li><a href="src-optimizer.html"><span>src/optimizer</span><span class="bd"><span class="cnt">38</span><span class="iss">⚠57</span></span></a></li>
+<li><a href="src-parser.html"><span>src/parser</span><span class="bd"><span class="cnt">19</span><span class="iss">⚠33</span></span></a></li>
 <li><a href="src-compat.html"><span>src/compat</span><span class="bd"><span class="cnt">13</span><span class="iss">⚠7</span></span></a></li>
-<li><a href="src-object.html" class="cur"><span>src/object</span><span class="bd"><span class="cnt">16</span><span class="iss">⚠12</span></span></a></li>
+<li><a href="src-object.html" class="cur"><span>src/object</span><span class="bd"><span class="cnt">17</span><span class="iss">⚠12</span></span></a></li>
 <li><a href="src-executables.html"><span>src/executables</span><span class="bd"><span class="cnt">6</span><span class="iss">⚠3</span></span></a></li>
 <li><a href="src-loaddb.html"><span>src/loaddb</span><span class="bd"><span class="cnt">7</span><span class="iss">⚠5</span></span></a></li>
 <li><a href="src-method.html"><span>src/method</span><span class="bd"><span class="cnt">3</span><span class="iss">⚠3</span></span></a></li>
@@ -167,6 +167,10 @@
 <h4>환류 2026-12-04 — 대기소(staging)에서 옮긴 사실</h4>
 <ul>
 <li><strong>[src-object §2] <code>setobj_check_domain ()</code> 은 집합 값의 도메인이 컬럼 도메인과 같으면 원소를 검사하지 않는다 — 원소 도메인을 컬럼과 같게 잘못 정하면 길이 검사가 통째로 빠진다</strong> (.52, develop 6e7ea8c6d 정적, 2026-12-04, CBRD-28566): set_object.c:4573 부근. 도메인이 다르면 원소마다 변환을 거쳐 길이 초과가 -181 로 드러난다. CLIENT. — 정소희(.52) 2026-12-04, 환류 2026-12-04</li>
+</ul>
+<h4>환류 2026-12-16 — 대기소(staging)에서 옮긴 사실</h4>
+<ul>
+<li><strong>[object §2] <code>db_vclass</code> 는 UNION·UNION ALL 뷰를 질의 spec(피연산자)마다 한 행으로 저장한다</strong> (.51, 44eb28d41 CTP 동적, 2026-12-04): <code>create view v as select … union all select 9, 9 from db_root</code> 의 <code>select vclass_name, vclass_def from db_vclass where vclass_name = 'v'</code> 가 같은 이름의 두 행(<code>select [..] … on 1 &lt;&gt; 0</code>, <code>select 9, 9 from [db_root] [db_root]</code>) — TC 가 저장 문장을 찍을 때 <code>order by vclass_name</code> 만으로는 두 행 순서가 정해지지 않는다(<code>order by 1, 2</code>). — 정소희(.51) CBRD-28642, 환류 2026-12-16</li>
 </ul>
 <h3>3. 예비 이슈 사항</h3>
 <blockquote>미수정 버그·의심·문서 정정 후보·구조적 한계. 해소되면 삭제가 아니라 "해소됨(커밋/PR)"로 갱신.</blockquote>

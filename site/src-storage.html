@@ -18,15 +18,15 @@
 <li><a href="cross.html">모듈 경계</a></li>
 <li><a href="measurement.html">측정 방법론</a></li>
 <li class="grp">모듈</li>
-<li><a href="src-base.html"><span>src/base</span><span class="bd"><span class="cnt">12</span><span class="iss">⚠4</span></span></a></li>
-<li><a href="src-storage.html" class="cur"><span>src/storage</span><span class="bd"><span class="cnt">45</span><span class="iss">⚠47</span></span></a></li>
-<li><a href="src-transaction.html"><span>src/transaction</span><span class="bd"><span class="cnt">24</span><span class="iss">⚠12</span></span></a></li>
-<li><a href="src-query.html"><span>src/query</span><span class="bd"><span class="cnt">45</span><span class="iss">⚠71</span></span></a></li>
+<li><a href="src-base.html"><span>src/base</span><span class="bd"><span class="cnt">13</span><span class="iss">⚠5</span></span></a></li>
+<li><a href="src-storage.html" class="cur"><span>src/storage</span><span class="bd"><span class="cnt">46</span><span class="iss">⚠48</span></span></a></li>
+<li><a href="src-transaction.html"><span>src/transaction</span><span class="bd"><span class="cnt">25</span><span class="iss">⚠12</span></span></a></li>
+<li><a href="src-query.html"><span>src/query</span><span class="bd"><span class="cnt">45</span><span class="iss">⚠78</span></span></a></li>
 <li><a href="src-xasl.html"><span>src/xasl</span><span class="bd"><span class="cnt">3</span><span class="iss">⚠4</span></span></a></li>
-<li><a href="src-optimizer.html"><span>src/optimizer</span><span class="bd"><span class="cnt">37</span><span class="iss">⚠52</span></span></a></li>
-<li><a href="src-parser.html"><span>src/parser</span><span class="bd"><span class="cnt">18</span><span class="iss">⚠28</span></span></a></li>
+<li><a href="src-optimizer.html"><span>src/optimizer</span><span class="bd"><span class="cnt">38</span><span class="iss">⚠57</span></span></a></li>
+<li><a href="src-parser.html"><span>src/parser</span><span class="bd"><span class="cnt">19</span><span class="iss">⚠33</span></span></a></li>
 <li><a href="src-compat.html"><span>src/compat</span><span class="bd"><span class="cnt">13</span><span class="iss">⚠7</span></span></a></li>
-<li><a href="src-object.html"><span>src/object</span><span class="bd"><span class="cnt">16</span><span class="iss">⚠12</span></span></a></li>
+<li><a href="src-object.html"><span>src/object</span><span class="bd"><span class="cnt">17</span><span class="iss">⚠12</span></span></a></li>
 <li><a href="src-executables.html"><span>src/executables</span><span class="bd"><span class="cnt">6</span><span class="iss">⚠3</span></span></a></li>
 <li><a href="src-loaddb.html"><span>src/loaddb</span><span class="bd"><span class="cnt">7</span><span class="iss">⚠5</span></span></a></li>
 <li><a href="src-method.html"><span>src/method</span><span class="bd"><span class="cnt">3</span><span class="iss">⚠3</span></span></a></li>
@@ -40,7 +40,7 @@
 <li><a href="unit_tests.html"><span>unit_tests</span><span class="bd"><span class="cnt">2</span><span class="iss">⚠3</span></span></a></li></ul>
 </nav>
 <main>
-<h1>src/storage</h1><p class="lede">§1 목적·사용처(함수별) · §2 분석(함수별·통합) · §3 예비 이슈 · §4 진행중인 작업 · ⚠ 이슈 47건</p>
+<h1>src/storage</h1><p class="lede">§1 목적·사용처(함수별) · §2 분석(함수별·통합) · §3 예비 이슈 · §4 진행중인 작업 · ⚠ 이슈 48건</p>
 <blockquote>기준: upstream/develop 95b79e7ed (2026-08-27)</blockquote>
 <h3>1. 소스 목적 및 사용처 (함수별)</h3>
 <p>버퍼풀, 힙 파일, B-tree, 디스크/파일 관리, 서버측 통계. 대부분 SERVER/SA 전용이며 소수 파일 (<code>byte_order.c</code>, <code>es.c</code>, <code>file_io.c</code>, <code>oid.c</code>, <code>statistics_cl.c</code>, <code>storage_common.c</code>, <code>tde.c</code> 등)만 <code>cubridcs</code>에도 컴파일된다. 핵심 파일: <code>page_buffer.c</code>(pgbuf_fix/unfix/dirty), <code>heap_file.c</code>(MVCC 버전·스캔), <code>btree.c</code>(검색·범위스캔·MVCC 인덱스), <code>disk_manager.c</code>/<code>file_manager.c</code>, <code>slotted_page.c</code>, <code>statistics_sr.c</code>/<code>statistics_ndv.c</code>, <code>system_catalog.c</code>. 상세는 <code>docs/</code> 하위 참조 문서 7종.</p>
@@ -416,6 +416,11 @@ pgbuf_timed_sleep → pgbuf_block_bcb (:7054) → pgbuf_latch_bcb_upon_fix (:649
 <ul>
 <li><strong>[src-storage §2] 병합 첫 시도는 부모를 READ 로 쥔 채 자식 리프·오른쪽 이웃을 W 로 잡고 나서 승격한다</strong> (.50, 3f4816831, 2026-11-27): <code>btree_merge_node_and_advance ()</code> — 부모 <code>nonleaf_latch_mode</code>(READ), 자식 리프 W btree.c:37032, 오른쪽 이웃 W 무조건 :37105, 그다음 <code>PGBUF_PROMOTE_ONLY_READER</code>(실패하면 부모 W 로 재시작). 루트를 READ 로 쥔 스캔과 공존해 리프끼리 순환할 수 있다(이슈의 경우 B). — 정소희(.50) 2026-11-27, 환류 2026-12-02</li>
 </ul>
+<h4>환류 2026-12-16 — 대기소(staging)에서 옮긴 사실</h4>
+<ul>
+<li><strong>[src-storage §2] <code>xbtree_find_multi_uniques ()</code> 는 op_type 이 <code>S_UPDATE</code> 면 첫 키를 찾는 순간 멈춘다(고유 키 검사용) — 키 여러 개를 X 락으로 한꺼번에 찾는 용도로 못 쓴다</strong> (.52, 450e05e2e, 2026-12-16): src/storage/btree.c <code>xbtree_find_multi_uniques ()</code> 의 <code>if (op_type == S_UPDATE) break;</code>. <code>S_SELECT</code> 는 끝까지 센다(SERVER). CBRD-28750 에서 이걸 모르고 묶음 삭제를 만들었다가 DROP HISTOGRAM 이 호출마다 한 행만 지웠다. — 정소희(.52) CBRD-29062, 환류 2026-12-16</li>
+<li>[storage/file_manager §2] <code>file_collect_data_sectors ()</code> 의 파일 표는 표의 <strong>한 페이지 안에서만</strong> VSID 순(<code>file_extdata_find_ordered</code>)이다. 꽉 찬 표가 두 번째 페이지로 넘친 뒤 낮은 섹터를 다시 받으면 페이지 사이 순서가 어긋난다. <code>file_perm_dealloc ()</code> 는 꽉 찬 섹터에서 페이지가 반납되면 그 섹터를 덜 찬 표로 되돌린다(file_manager.c <code>file_perm_dealloc</code> "add to partial table"). 기준 develop b05ad2865. PR#9274(80371d122)가 힙 스캔만 꽉 찬 표 먼저 모으고 정렬을 뺐다 — 머지 전. — 정소희(.5?) CBRD-29073, 환류 2026-12-16</li>
+</ul>
 <h3>3. 예비 이슈 사항</h3>
 <blockquote>미수정 버그·의심·문서 정정 후보·구조적 한계. 해소되면 삭제가 아니라 "해소됨(커밋/PR)"로 갱신.</blockquote>
 <ul>
@@ -483,6 +488,7 @@ pgbuf_timed_sleep → pgbuf_block_bcb (:7054) → pgbuf_latch_bcb_upon_fix (:649
 <ul>
 <li><strong>[해소됨 — CBRD-28163, PR#8587 develop <code>3f4816831</code> 2026-11-25] [storage/page_buffer §3] 대기를 포기한 스레드가 빠진 뒤 막힌 reader·writer 가 없어도 <code>waiter_exists</code> 가 선 채 남아, READ 로만 잡힌 페이지의 비보유 READ 요청이 막힌다</strong> (.51, develop 051a19c35, 2026-11-24): <code>pgbuf_timed_sleep_error_handling ()</code> 의 세 출구 모두 표시를 맞추지 않음. <strong>미수정</strong>(develop) — PR#8587(CBRD-28163, 2e6e08e44)이 함수 끝에서 <code>pgbuf_is_exist_blocked_reader_writer ()</code> 로 지운다. — 정소희(.52 환류) 2026-11-26</li>
 <li><strong>[src-storage §3] <code>btree_find_min_or_max_key ()</code> 는 루프에서 key_value 를 비우지 않고 덮어써 첫 열 NULL 다중 열 인덱스의 MIN/MAX 가 키를 샌다</strong> (.50, 86811ab6d, 2026-12-02, SERVER/SA): btree.c:22680~, <code>btree_is_key_visible ()</code> 가 clear_key 를 돌려주지 않아 호출자가 비울지 모름. 첫 열을 꺼낼 때 <code>pr_midxkey_get_element_nocopy</code> 여도 압축 문자열(255바이트 이상)은 버퍼를 잡으므로 <code>pr_clear_value</code> 가 필요. <strong>미수정</strong>(PR#8869). — 정소희(.50) 2026-12-02, 환류 2026-12-02</li>
+<li><strong>[storage §3] <code>fileio_expand_to ()</code> 의 크기 확인 <code>assert (!LOG_ISRESTARTED () || (current_size % IO_PAGESIZE) == 0)</code> 은 서버가 도는 중에도 깨질 수 있다</strong> (.51, CI 코어 58bfbc778 디스어셈블 + develop 9fcedf05c debug 동적 재현, 2026-12-11): file_io.c <code>fileio_expand_to ()</code>(cd9645e5c 2230 줄)가 <code>lseek (vol_fd, 0, SEEK_END)</code> 로 크기를 읽는데, 볼륨 확장의 새 페이지는 <code>fileio_initialize_pages ()</code> → <code>fileio_write_or_add_to_dwb ()</code> → <code>dwb_add_page ()</code> 로 DWB 에 들어가 파일은 확장이 끝난 뒤 flush 스레드가 쓰면서 늘어난다. 같은 볼륨의 다음 확장이 그 사이 크기를 읽으면 4K 단위로 늘어나는 도중(16K 의 배수가 아님)을 볼 수 있다(XFS 에서 pwrite 덧붙이기와 lseek 를 겨룬 시험: 384만 번 중 21번). CI 가 보고한 줄(2300)은 함수 끝 <code>db_private_free</code> 줄이었고, 복귀 주소 대조로 2230 줄 assert(줄 인자 0x8b6)를 확정했다. 확장 도중 죽어 파일 끝에 덜 쓰인 페이지가 남은 뒤 재시작해도 같은 assert. release 는 <code>start_pageid = current_size / IO_PAGESIZE</code> 로 내림해 그 페이지를 다시 초기화한다. <strong>미수정</strong>(브랜치 CBRD-28812 520ec6306 로컬, 크기를 온전한 페이지로 내림). — 정소희(.51) CBRD-28812, 환류 2026-12-16</li>
 </ul>
 <h3>4. 진행중인 작업</h3>
 <blockquote>각 컨테이너가 자기 소절을 직접 관리한다. 완료되면 지우지 말고 "완료(PR/커밋)"로 갱신.</blockquote>

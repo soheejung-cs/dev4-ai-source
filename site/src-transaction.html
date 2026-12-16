@@ -18,15 +18,15 @@
 <li><a href="cross.html">모듈 경계</a></li>
 <li><a href="measurement.html">측정 방법론</a></li>
 <li class="grp">모듈</li>
-<li><a href="src-base.html"><span>src/base</span><span class="bd"><span class="cnt">12</span><span class="iss">⚠4</span></span></a></li>
-<li><a href="src-storage.html"><span>src/storage</span><span class="bd"><span class="cnt">45</span><span class="iss">⚠47</span></span></a></li>
-<li><a href="src-transaction.html" class="cur"><span>src/transaction</span><span class="bd"><span class="cnt">24</span><span class="iss">⚠12</span></span></a></li>
-<li><a href="src-query.html"><span>src/query</span><span class="bd"><span class="cnt">45</span><span class="iss">⚠71</span></span></a></li>
+<li><a href="src-base.html"><span>src/base</span><span class="bd"><span class="cnt">13</span><span class="iss">⚠5</span></span></a></li>
+<li><a href="src-storage.html"><span>src/storage</span><span class="bd"><span class="cnt">46</span><span class="iss">⚠48</span></span></a></li>
+<li><a href="src-transaction.html" class="cur"><span>src/transaction</span><span class="bd"><span class="cnt">25</span><span class="iss">⚠12</span></span></a></li>
+<li><a href="src-query.html"><span>src/query</span><span class="bd"><span class="cnt">45</span><span class="iss">⚠78</span></span></a></li>
 <li><a href="src-xasl.html"><span>src/xasl</span><span class="bd"><span class="cnt">3</span><span class="iss">⚠4</span></span></a></li>
-<li><a href="src-optimizer.html"><span>src/optimizer</span><span class="bd"><span class="cnt">37</span><span class="iss">⚠52</span></span></a></li>
-<li><a href="src-parser.html"><span>src/parser</span><span class="bd"><span class="cnt">18</span><span class="iss">⚠28</span></span></a></li>
+<li><a href="src-optimizer.html"><span>src/optimizer</span><span class="bd"><span class="cnt">38</span><span class="iss">⚠57</span></span></a></li>
+<li><a href="src-parser.html"><span>src/parser</span><span class="bd"><span class="cnt">19</span><span class="iss">⚠33</span></span></a></li>
 <li><a href="src-compat.html"><span>src/compat</span><span class="bd"><span class="cnt">13</span><span class="iss">⚠7</span></span></a></li>
-<li><a href="src-object.html"><span>src/object</span><span class="bd"><span class="cnt">16</span><span class="iss">⚠12</span></span></a></li>
+<li><a href="src-object.html"><span>src/object</span><span class="bd"><span class="cnt">17</span><span class="iss">⚠12</span></span></a></li>
 <li><a href="src-executables.html"><span>src/executables</span><span class="bd"><span class="cnt">6</span><span class="iss">⚠3</span></span></a></li>
 <li><a href="src-loaddb.html"><span>src/loaddb</span><span class="bd"><span class="cnt">7</span><span class="iss">⚠5</span></span></a></li>
 <li><a href="src-method.html"><span>src/method</span><span class="bd"><span class="cnt">3</span><span class="iss">⚠3</span></span></a></li>
@@ -197,6 +197,10 @@
 <ul>
 <li><strong>[src-transaction §2] 복구 분석이 끝난 뒤 <code>end_redo_lsa</code> 는 로그가 end-of-log 레코드로 끝나면 그 레코드의 주소이고, append 주소도 그 자리다</strong> (.51, 6dc6a97eb, 2026-12-02): <code>log_recovery_analysis ()</code> 는 레코드마다 종류를 보기 전에 <code>LSA_COPY (end_redo_lsa, &amp;lsa)</code> 를 하고, LOG_END_OF_LOG 를 만나면 <code>log_rv_analysis_log_end ()</code> 가 <code>LOG_RESET_APPEND_LSA (log_lsa)</code> 로 append 주소를 그 레코드 자리로 되돌린다(아카이브 페이지면 하지 않음). EOF 레코드를 못 찾은 경로는 append 를 <code>log_startof_nxrec ()</code> 로 마지막 레코드 다음에, 깨진 페이지 경로는 첫 깨진 레코드 자리에 둔다. 그래서 "로그에 있는 주소" 의 위쪽 경계는 <code>end_redo_lsa</code> 가 아니라 분석 뒤의 append 주소다. — 정소희(.51 작성, .52 환류) 2026-12-02</li>
 <li><strong>[src-transaction §2] MVCC 연산 레코드는 prior list 에 들어갈 때 헤더의 <code>mvcc_op_log_lsa</code> 를 고리(<code>vacuum_info.prev_mvcc_op_log_lsa</code>)로 단다 — 재기동 복구 중에도</strong> (.51, develop 1b7415b8f 계열·PR#8871 4e6105911, 2026-12-02): <code>prior_lsa_next_record_internal ()</code>(log_append.cpp) 가 LOG_MVCC_UNDO/UNDOREDO/DIFF_UNDOREDO 와 LOGICAL_MVCC_UNDO sysop end 에 대해 고리를 달고 <code>prior_update_header_mvcc_info ()</code> 로 헤더를 옮긴다. 복구 중(<code>!LOG_ISRESTARTED ()</code>) 붙는 RVOOS_NOTIFY_VACUUM(정리 단계 <code>log_recovery_finish_all_postpone ()</code> 이 OOS drop postpone 을 다시 돌림)은 MVCCID 없이 <code>mvcc_op_log_lsa</code>·<code>does_block_need_vacuum</code> 만 바꾸고, 복구 중 append 는 block 을 만들지 않는다(<code>LOG_ISRESTARTED () &amp;&amp;</code> 조건) — block 은 vacuum 기동 때 <code>vacuum_recover_lost_block_data ()</code> 가 고리를 걸어 다시 만든다. — 정소희(.51 작성, .52 환류) 2026-12-02</li>
+</ul>
+<h4>환류 2026-12-16 — 대기소(staging)에서 옮긴 사실</h4>
+<ul>
+<li><strong>[src-transaction §2] MVCC 인스턴스를 <code>locator_fetch_set (…, DB_FETCH_WRITE, …)</code> 로 가져와도 행 X 락이 잡히지 않는다 — 지울 행은 커밋 flush 때 잠긴다</strong> (.52, b6b1a0b82 계열, 2026-12-15): lockdb 로 develop 의 <code>db_get_histogram</code>→<code>db_drop</code> 경로는 X 6개, fetch_set 경로는 0개(CS). X 를 조회 시점에 잡으려면 <code>obj_find_multi_attr_for_update ()</code>(S_UPDATE) 처럼 키마다. — 정소희(.52) CBRD-29062, 환류 2026-12-16</li>
 </ul>
 <h3>3. 예비 이슈 사항</h3>
 <blockquote>미수정 버그·의심·문서 정정 후보·구조적 한계. 해소되면 삭제가 아니라 "해소됨(커밋/PR)"로 갱신.</blockquote>

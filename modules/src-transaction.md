@@ -225,6 +225,9 @@ MVCC, WAL, 락, 리커버리, 부트를 담당하는 서버 측 최대 모듈. �
 - **[src-transaction §2] 복구 분석이 끝난 뒤 `end_redo_lsa` 는 로그가 end-of-log 레코드로 끝나면 그 레코드의 주소이고, append 주소도 그 자리다** (.51, 6dc6a97eb, 2026-12-02): `log_recovery_analysis ()` 는 레코드마다 종류를 보기 전에 `LSA_COPY (end_redo_lsa, &lsa)` 를 하고, LOG_END_OF_LOG 를 만나면 `log_rv_analysis_log_end ()` 가 `LOG_RESET_APPEND_LSA (log_lsa)` 로 append 주소를 그 레코드 자리로 되돌린다(아카이브 페이지면 하지 않음). EOF 레코드를 못 찾은 경로는 append 를 `log_startof_nxrec ()` 로 마지막 레코드 다음에, 깨진 페이지 경로는 첫 깨진 레코드 자리에 둔다. 그래서 "로그에 있는 주소" 의 위쪽 경계는 `end_redo_lsa` 가 아니라 분석 뒤의 append 주소다. — 정소희(.51 작성, .52 환류) 2026-12-02
 - **[src-transaction §2] MVCC 연산 레코드는 prior list 에 들어갈 때 헤더의 `mvcc_op_log_lsa` 를 고리(`vacuum_info.prev_mvcc_op_log_lsa`)로 단다 — 재기동 복구 중에도** (.51, develop 1b7415b8f 계열·PR#8871 4e6105911, 2026-12-02): `prior_lsa_next_record_internal ()`(log_append.cpp) 가 LOG_MVCC_UNDO/UNDOREDO/DIFF_UNDOREDO 와 LOGICAL_MVCC_UNDO sysop end 에 대해 고리를 달고 `prior_update_header_mvcc_info ()` 로 헤더를 옮긴다. 복구 중(`!LOG_ISRESTARTED ()`) 붙는 RVOOS_NOTIFY_VACUUM(정리 단계 `log_recovery_finish_all_postpone ()` 이 OOS drop postpone 을 다시 돌림)은 MVCCID 없이 `mvcc_op_log_lsa`·`does_block_need_vacuum` 만 바꾸고, 복구 중 append 는 block 을 만들지 않는다(`LOG_ISRESTARTED () &&` 조건) — block 은 vacuum 기동 때 `vacuum_recover_lost_block_data ()` 가 고리를 걸어 다시 만든다. — 정소희(.51 작성, .52 환류) 2026-12-02
 
+### 환류 2026-12-16 — 대기소(staging)에서 옮긴 사실
+- **[src-transaction §2] MVCC 인스턴스를 `locator_fetch_set (…, DB_FETCH_WRITE, …)` 로 가져와도 행 X 락이 잡히지 않는다 — 지울 행은 커밋 flush 때 잠긴다** (.52, b6b1a0b82 계열, 2026-12-15): lockdb 로 develop 의 `db_get_histogram`→`db_drop` 경로는 X 6개, fetch_set 경로는 0개(CS). X 를 조회 시점에 잡으려면 `obj_find_multi_attr_for_update ()`(S_UPDATE) 처럼 키마다. — 정소희(.52) CBRD-29062, 환류 2026-12-16
+
 ## 3. 예비 이슈 사항
 
 > 미수정 버그·의심·문서 정정 후보·구조적 한계. 해소되면 삭제가 아니라 "해소됨(커밋/PR)"로 갱신.

@@ -18,15 +18,15 @@
 <li><a href="cross.html">모듈 경계</a></li>
 <li><a href="measurement.html">측정 방법론</a></li>
 <li class="grp">모듈</li>
-<li><a href="src-base.html" class="cur"><span>src/base</span><span class="bd"><span class="cnt">12</span><span class="iss">⚠4</span></span></a></li>
-<li><a href="src-storage.html"><span>src/storage</span><span class="bd"><span class="cnt">45</span><span class="iss">⚠47</span></span></a></li>
-<li><a href="src-transaction.html"><span>src/transaction</span><span class="bd"><span class="cnt">24</span><span class="iss">⚠12</span></span></a></li>
-<li><a href="src-query.html"><span>src/query</span><span class="bd"><span class="cnt">45</span><span class="iss">⚠71</span></span></a></li>
+<li><a href="src-base.html" class="cur"><span>src/base</span><span class="bd"><span class="cnt">13</span><span class="iss">⚠5</span></span></a></li>
+<li><a href="src-storage.html"><span>src/storage</span><span class="bd"><span class="cnt">46</span><span class="iss">⚠48</span></span></a></li>
+<li><a href="src-transaction.html"><span>src/transaction</span><span class="bd"><span class="cnt">25</span><span class="iss">⚠12</span></span></a></li>
+<li><a href="src-query.html"><span>src/query</span><span class="bd"><span class="cnt">45</span><span class="iss">⚠78</span></span></a></li>
 <li><a href="src-xasl.html"><span>src/xasl</span><span class="bd"><span class="cnt">3</span><span class="iss">⚠4</span></span></a></li>
-<li><a href="src-optimizer.html"><span>src/optimizer</span><span class="bd"><span class="cnt">37</span><span class="iss">⚠52</span></span></a></li>
-<li><a href="src-parser.html"><span>src/parser</span><span class="bd"><span class="cnt">18</span><span class="iss">⚠28</span></span></a></li>
+<li><a href="src-optimizer.html"><span>src/optimizer</span><span class="bd"><span class="cnt">38</span><span class="iss">⚠57</span></span></a></li>
+<li><a href="src-parser.html"><span>src/parser</span><span class="bd"><span class="cnt">19</span><span class="iss">⚠33</span></span></a></li>
 <li><a href="src-compat.html"><span>src/compat</span><span class="bd"><span class="cnt">13</span><span class="iss">⚠7</span></span></a></li>
-<li><a href="src-object.html"><span>src/object</span><span class="bd"><span class="cnt">16</span><span class="iss">⚠12</span></span></a></li>
+<li><a href="src-object.html"><span>src/object</span><span class="bd"><span class="cnt">17</span><span class="iss">⚠12</span></span></a></li>
 <li><a href="src-executables.html"><span>src/executables</span><span class="bd"><span class="cnt">6</span><span class="iss">⚠3</span></span></a></li>
 <li><a href="src-loaddb.html"><span>src/loaddb</span><span class="bd"><span class="cnt">7</span><span class="iss">⚠5</span></span></a></li>
 <li><a href="src-method.html"><span>src/method</span><span class="bd"><span class="cnt">3</span><span class="iss">⚠3</span></span></a></li>
@@ -40,7 +40,7 @@
 <li><a href="unit_tests.html"><span>unit_tests</span><span class="bd"><span class="cnt">2</span><span class="iss">⚠3</span></span></a></li></ul>
 </nav>
 <main>
-<h1>src/base</h1><p class="lede">§1 목적·사용처(함수별) · §2 분석(함수별·통합) · §3 예비 이슈 · §4 진행중인 작업 · ⚠ 이슈 4건</p>
+<h1>src/base</h1><p class="lede">§1 목적·사용처(함수별) · §2 분석(함수별·통합) · §3 예비 이슈 · §4 진행중인 작업 · ⚠ 이슈 5건</p>
 <blockquote>기준: upstream/develop 95b79e7ed (2026-08-27)</blockquote>
 <h3>1. 소스 목적 및 사용처 (함수별)</h3>
 <p>전 모듈이 쓰는 기반층: 메모리 관리(<code>memory_alloc.c</code>), 에러 처리(<code>error_code.h</code> ~1700개 코드, <code>error_manager.c</code>), 락프리 자료구조(<code>lock_free.c</code> 레거시 / <code>lockfree_hashmap.hpp</code> 현대), 시스템 설정(<code>system_parameter.c</code> — base 최대 파일, ~400개 <code>PRM_ID_*</code>, cubrid.conf), 직렬화(<code>packer.hpp</code>, <code>object_representation.h</code>), i18n/타임존, 성능 모니터링, fault injection.</p>
@@ -134,10 +134,15 @@
 <ul>
 <li><strong>힙 스캔의 레코드 첫 접근은 <code>or_mvcc_get_repid_and_flags ()</code> 의 첫 load 에서 DRAM 미스로 드러난다</strong> (.51, PR#8196 헤드 <code>46fd2be49</code> release 프로파일 — 측정 조건은 src-query §2 「페이지 배치 실행(expr_batch) 프로파일」, 2026-10-31): F01(<code>count(*), sum(l_extendedprice) … where l_quantity &lt; 24</code>, 직렬 6.0초)에서 자기 시간 20.0%, 그 함수 샘플의 98.3% 가 <code>mov (%rdx),%eax</code>(레코드 첫 4바이트) 한 명령이다. 함수 본체는 load 하나라 명령 비용이 아니라 대기다. 같은 질의의 <code>or_mvcc_get_header ()</code> 7.0%(레코드마다 <code>or_init</code> + 다른 번역 단위 함수 chn·insid·delid·prev_lsa 호출). 배치(<code>heap_page_collect_visible ()</code>)와 행 경로 둘 다 레코드마다 이 파서를 부른다. 하드웨어 프리페처는 4KB 경계를 넘지 않아 16KB 페이지 안에서도 네 번 새로 시작한다(일반 사실). 이 측정 뒤 PR#8196 은 배치가 페이지의 첫 묶음을 모을 때(<code>*slot == 0</code>) 페이지 전체를 64바이트 줄마다 prefetch 한다 — <code>heap_page_prefetch ()</code>(develop <code>1802aa581</code> heap_file.c:8203, 호출 :8335, 2026-11-03 확인; .51 실측 LLC 미스 36.0M → 6.8M). 행 경로 prefetch·배치 전용 얕은 헤더 파서는 미측정. — 정소희(.50) 2026-11-03</li>
 </ul>
+<h4>환류 2026-12-16 — 대기소(staging)에서 옮긴 사실</h4>
+<ul>
+<li><strong>[base §2] 문자열 비교 함수별 공백 가중치가 다르다 — <code>lang_fastcmp_byte ()</code>·<code>lang_strmatch_utf8 ()</code> 은 공백을 늘 0 으로, <code>lang_strmatch_utf8_w_contr ()</code>(contraction 이 있는 UTF-8 콜레이션)는 표의 무게로 친다</strong> (.51, 코드 + PR 리뷰 확인, 2026-12-10): language_support.c. B-tree 리프 분할의 접두 분리자(<code>split_key</code>)는 비교와 같은 무게를 써야 하며, 어긋나면 debug 는 분할 assert, release 는 낮은 키보다 작은 분리자를 만든다. PR#9093 은 <code>deb3d3aa7</code> 로 develop 에 들어감(2026-12-15). — 정소희(.51) CBRD-28775, 환류 2026-12-16</li>
+</ul>
 <h3>3. 예비 이슈 사항</h3>
 <blockquote>미수정 버그·의심·문서 정정 후보·구조적 한계. 해소되면 삭제가 아니라 "해소됨(커밋/PR)"로 갱신.</blockquote>
 <ul>
 <li><strong>euckr_bin 의 같음은 뒤 NUL 에서 추이적이지 않다 — <code>'a'</code> = <code>'a\0'</code>, <code>'a\0'</code> = <code>'a '</code>, 그런데 <code>'a'</code> ≠ <code>'a '</code>(ti off VARCHAR)</strong> — <strong>미수정</strong>, 이슈 없음(영향 미조사) (develop <code>2d925cb86</code> 재확인 2026-10-28 — 정적: language_support.c 는 <code>89722cf4e</code> 이후 변경 없음) (.50, <code>89722cf4e</code>, 2026-10-27 단위 실측, 공백·NUL·EUC 공백 19~26개 문자열 전 쌍 탐색): <code>lang_fastcmp_ko ()</code> 의 길이가 다른 꼬리 처리 (language_support.c:6188 이후) 중 어느 줄이 갈리는지는 정적으로 따라가지 않았다(단위 결과만). 같음이 추이적이지 않으므로 이 콜레이션에서는 어떤 해시도 비교와 완전히 맞출 수 없다(뒤 NUL 5쌍이 남는다) — 해시를 비교에 맞추는 작업은 euckr_bin 뒤 NUL 을 예외로 적는다. 정렬·인덱스 순서에 미치는 영향은 보지 않았다. — 정소희(.50) 2026-10-28</li>
+<li><strong>[base §3] <code>lang_split_key_euckr ()</code> 는 바이트가 다른 첫 자리(memcmp)에서 멈춰, 무게가 같은 두 바이트(NUL·공백)에서 같은 문제가 남는다</strong> (.51, 리뷰 지적, 2026-12-10). <strong>미수정</strong>(PR #9093 밖). 후속 CBRD-28924 PR#9251(열림, 다음 버전 예정). — 정소희(.51) CBRD-28775, 환류 2026-12-16</li>
 </ul>
 <h3>4. 진행중인 작업</h3>
 <blockquote>각 컨테이너가 자기 소절을 직접 관리한다. 완료되면 지우지 말고 "완료(PR/커밋)"로 갱신.</blockquote>

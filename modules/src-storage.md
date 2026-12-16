@@ -624,6 +624,10 @@ CBRD-27355 의 CI abort 는 ①이 유력했고(선행 케이스 에러 폭풍 �
 ### 환류 2026-12-02 — 대기소(staging)에서 옮긴 사실
 - **[src-storage §2] 병합 첫 시도는 부모를 READ 로 쥔 채 자식 리프·오른쪽 이웃을 W 로 잡고 나서 승격한다** (.50, 3f4816831, 2026-11-27): `btree_merge_node_and_advance ()` — 부모 `nonleaf_latch_mode`(READ), 자식 리프 W btree.c:37032, 오른쪽 이웃 W 무조건 :37105, 그다음 `PGBUF_PROMOTE_ONLY_READER`(실패하면 부모 W 로 재시작). 루트를 READ 로 쥔 스캔과 공존해 리프끼리 순환할 수 있다(이슈의 경우 B). — 정소희(.50) 2026-11-27, 환류 2026-12-02
 
+### 환류 2026-12-16 — 대기소(staging)에서 옮긴 사실
+- **[src-storage §2] `xbtree_find_multi_uniques ()` 는 op_type 이 `S_UPDATE` 면 첫 키를 찾는 순간 멈춘다(고유 키 검사용) — 키 여러 개를 X 락으로 한꺼번에 찾는 용도로 못 쓴다** (.52, 450e05e2e, 2026-12-16): src/storage/btree.c `xbtree_find_multi_uniques ()` 의 `if (op_type == S_UPDATE) break;`. `S_SELECT` 는 끝까지 센다(SERVER). CBRD-28750 에서 이걸 모르고 묶음 삭제를 만들었다가 DROP HISTOGRAM 이 호출마다 한 행만 지웠다. — 정소희(.52) CBRD-29062, 환류 2026-12-16
+- [storage/file_manager §2] `file_collect_data_sectors ()` 의 파일 표는 표의 **한 페이지 안에서만** VSID 순(`file_extdata_find_ordered`)이다. 꽉 찬 표가 두 번째 페이지로 넘친 뒤 낮은 섹터를 다시 받으면 페이지 사이 순서가 어긋난다. `file_perm_dealloc ()` 는 꽉 찬 섹터에서 페이지가 반납되면 그 섹터를 덜 찬 표로 되돌린다(file_manager.c `file_perm_dealloc` "add to partial table"). 기준 develop b05ad2865. PR#9274(80371d122)가 힙 스캔만 꽉 찬 표 먼저 모으고 정렬을 뺐다 — 머지 전. — 정소희(.5?) CBRD-29073, 환류 2026-12-16
+
 ## 3. 예비 이슈 사항
 
 > 미수정 버그·의심·문서 정정 후보·구조적 한계. 해소되면 삭제가 아니라 "해소됨(커밋/PR)"로 갱신.
@@ -758,6 +762,7 @@ CBRD-27355 의 CI abort 는 ①이 유력했고(선행 케이스 에러 폭풍 �
 
 - **[해소됨 — CBRD-28163, PR#8587 develop `3f4816831` 2026-11-25] [storage/page_buffer §3] 대기를 포기한 스레드가 빠진 뒤 막힌 reader·writer 가 없어도 `waiter_exists` 가 선 채 남아, READ 로만 잡힌 페이지의 비보유 READ 요청이 막힌다** (.51, develop 051a19c35, 2026-11-24): `pgbuf_timed_sleep_error_handling ()` 의 세 출구 모두 표시를 맞추지 않음. **미수정**(develop) — PR#8587(CBRD-28163, 2e6e08e44)이 함수 끝에서 `pgbuf_is_exist_blocked_reader_writer ()` 로 지운다. — 정소희(.52 환류) 2026-11-26
 - **[src-storage §3] `btree_find_min_or_max_key ()` 는 루프에서 key_value 를 비우지 않고 덮어써 첫 열 NULL 다중 열 인덱스의 MIN/MAX 가 키를 샌다** (.50, 86811ab6d, 2026-12-02, SERVER/SA): btree.c:22680~, `btree_is_key_visible ()` 가 clear_key 를 돌려주지 않아 호출자가 비울지 모름. 첫 열을 꺼낼 때 `pr_midxkey_get_element_nocopy` 여도 압축 문자열(255바이트 이상)은 버퍼를 잡으므로 `pr_clear_value` 가 필요. **미수정**(PR#8869). — 정소희(.50) 2026-12-02, 환류 2026-12-02
+- **[storage §3] `fileio_expand_to ()` 의 크기 확인 `assert (!LOG_ISRESTARTED () || (current_size % IO_PAGESIZE) == 0)` 은 서버가 도는 중에도 깨질 수 있다** (.51, CI 코어 58bfbc778 디스어셈블 + develop 9fcedf05c debug 동적 재현, 2026-12-11): file_io.c `fileio_expand_to ()`(cd9645e5c 2230 줄)가 `lseek (vol_fd, 0, SEEK_END)` 로 크기를 읽는데, 볼륨 확장의 새 페이지는 `fileio_initialize_pages ()` → `fileio_write_or_add_to_dwb ()` → `dwb_add_page ()` 로 DWB 에 들어가 파일은 확장이 끝난 뒤 flush 스레드가 쓰면서 늘어난다. 같은 볼륨의 다음 확장이 그 사이 크기를 읽으면 4K 단위로 늘어나는 도중(16K 의 배수가 아님)을 볼 수 있다(XFS 에서 pwrite 덧붙이기와 lseek 를 겨룬 시험: 384만 번 중 21번). CI 가 보고한 줄(2300)은 함수 끝 `db_private_free` 줄이었고, 복귀 주소 대조로 2230 줄 assert(줄 인자 0x8b6)를 확정했다. 확장 도중 죽어 파일 끝에 덜 쓰인 페이지가 남은 뒤 재시작해도 같은 assert. release 는 `start_pageid = current_size / IO_PAGESIZE` 로 내림해 그 페이지를 다시 초기화한다. **미수정**(브랜치 CBRD-28812 520ec6306 로컬, 크기를 온전한 페이지로 내림). — 정소희(.51) CBRD-28812, 환류 2026-12-16
 
 ## 4. 진행중인 작업
 

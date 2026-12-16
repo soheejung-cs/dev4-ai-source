@@ -235,6 +235,9 @@ primitive 타입 연산, 디스크↔메모리 변환. 접두사: `sm_`(schema),
 ### 환류 2026-12-04 — 대기소(staging)에서 옮긴 사실
 - **[src-object §2] `setobj_check_domain ()` 은 집합 값의 도메인이 컬럼 도메인과 같으면 원소를 검사하지 않는다 — 원소 도메인을 컬럼과 같게 잘못 정하면 길이 검사가 통째로 빠진다** (.52, develop 6e7ea8c6d 정적, 2026-12-04, CBRD-28566): set_object.c:4573 부근. 도메인이 다르면 원소마다 변환을 거쳐 길이 초과가 -181 로 드러난다. CLIENT. — 정소희(.52) 2026-12-04, 환류 2026-12-04
 
+### 환류 2026-12-16 — 대기소(staging)에서 옮긴 사실
+- **[object §2] `db_vclass` 는 UNION·UNION ALL 뷰를 질의 spec(피연산자)마다 한 행으로 저장한다** (.51, 44eb28d41 CTP 동적, 2026-12-04): `create view v as select … union all select 9, 9 from db_root` 의 `select vclass_name, vclass_def from db_vclass where vclass_name = 'v'` 가 같은 이름의 두 행(`select [..] … on 1 <> 0`, `select 9, 9 from [db_root] [db_root]`) — TC 가 저장 문장을 찍을 때 `order by vclass_name` 만으로는 두 행 순서가 정해지지 않는다(`order by 1, 2`). — 정소희(.51) CBRD-28642, 환류 2026-12-16
+
 ## 3. 예비 이슈 사항
 
 > 미수정 버그·의심·문서 정정 후보·구조적 한계. 해소되면 삭제가 아니라 "해소됨(커밋/PR)"로 갱신.
